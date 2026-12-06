@@ -121,29 +121,65 @@ function giveLoot(items, where){
   return got;
 }
 
-/* ---------- Mapa ---------- */
+/* ---------- Mapa (MapLibre, wektorowa, 3D) ---------- */
+let follow = true, styleReady = false, targetMk = null, usedRaster = false;
+function Mk(p, html, onClick, z){
+  const el = document.createElement('div'); el.className = 'mk'; el.innerHTML = html;
+  if (onClick) el.addEventListener('click', e => { e.stopPropagation(); onClick(); }); else el.style.pointerEvents = 'none';
+  if (z) el.style.zIndex = z;
+  const m = new maplibregl.Marker({element:el, pitchAlignment:'viewport', rotationAlignment:'viewport'}).setLngLat([p.lon, p.lat]).addTo(map);
+  return {set:(lat, lon) => m.setLngLat([lon, lat]), html:h => { el.innerHTML = h; }, remove:() => m.remove()};
+}
+function circle(c, r){ const pts = []; for (let i = 0; i <= 48; i++){ const a = i / 48 * Math.PI * 2, q = off(c, Math.sin(a) * r, Math.cos(a) * r); pts.push([q.lon, q.lat]); } return {type:'Feature', geometry:{type:'Polygon', coordinates:[pts]}}; }
+function addOverlays(){
+  if (map.getSource('base')) return;
+  map.addSource('base', {type:'geojson', data:{type:'FeatureCollection', features:[]}});
+  map.addLayer({id:'base-fill', type:'fill', source:'base', paint:{'fill-color':'#7f9f6a', 'fill-opacity':.1}});
+  map.addLayer({id:'base-line', type:'line', source:'base', paint:{'line-color':'#7f9f6a', 'line-width':1.5, 'line-dasharray':[2, 3]}});
+  map.addSource('route', {type:'geojson', data:{type:'FeatureCollection', features:[]}});
+  map.addLayer({id:'route', type:'line', source:'route', paint:{'line-color':'#e3e1d9', 'line-width':2, 'line-opacity':.6, 'line-dasharray':[1, 2]}});
+  styleReady = true; drawBase(); drawTarget();
+}
+function useRaster(why){
+  if (usedRaster) return; usedRaster = true; styleReady = false;
+  console.warn('Mapa wektorowa niedostępna, przełączam na rastrową:', why);
+  map.setStyle(window.SZ_STYLE_RASTER);
+}
 function initMap(p){
-  map = L.map('map', {zoomControl:false, attributionControl:true, tap:true}).setView([p.lat, p.lon], 16);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {maxZoom:19, subdomains:'abcd',
-    attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/">CARTO</a>'}).addTo(map);
-  meMk = L.marker([p.lat, p.lon], {icon:L.divIcon({className:'', html:'<div class="me"></div>', iconSize:[22,22]}), zIndexOffset:1000, interactive:false}).addTo(map);
-  map.on('click', e => { if (S.mode === 'test' && !fight && !paused) target = {lat:e.latlng.lat, lon:e.latlng.lng}; });
-  drawBase(); drawMission();
+  map = new maplibregl.Map({container:'map', style:window.SZ_STYLE, center:[p.lon, p.lat], zoom:16.6, pitch:48, maxPitch:65,
+    attributionControl:{compact:true}});
+  let tilesOk = false;
+  map.on('style.load', addOverlays);
+  map.on('sourcedata', e => { if (e.sourceId === 'omt' && e.isSourceLoaded) tilesOk = true; });
+  map.on('error', e => { if (!tilesOk && !usedRaster) useRaster(e && e.error && e.error.message); });
+  setTimeout(() => { if (!tilesOk && !usedRaster) useRaster('timeout'); }, 10000);
+  meMk = Mk(p, '<div class="me"></div>', null, 5);
+  map.on('click', e => {
+    if (S.mode !== 'test' || fight || paused) return;
+    target = {lat:e.lngLat.lat, lon:e.lngLat.lng}; follow = true; drawTarget();
+  });
+  map.on('dragstart', () => { follow = false; });
+  drawMission();
+}
+function drawTarget(){
+  if (!map) return;
+  if (targetMk){ targetMk.remove(); targetMk = null; }
+  if (styleReady) map.getSource('route').setData(target && pos ? {type:'Feature', geometry:{type:'LineString', coordinates:[[pos.lon, pos.lat], [target.lon, target.lat]]}} : {type:'FeatureCollection', features:[]});
+  if (target) targetMk = Mk(target, '<div class="tgt"></div>');
 }
 function drawBase(){
-  if (baseMk){ baseMk.remove(); baseCircle.remove(); baseMk = null; }
-  if (!S.shelter || !map) return;
-  const b = S.shelter;
-  baseCircle = L.circle([b.lat, b.lon], {radius:safeR(b.bar), color:'#7f9f6a', weight:1, dashArray:'4 6', fillOpacity:.06, interactive:false}).addTo(map);
-  baseMk = L.marker([b.lat, b.lon], {icon:L.divIcon({className:'', html:'<div class="base">⌂</div>', iconSize:[34,34]})}).addTo(map).on('click', () => openSheet('shelter'));
+  if (baseMk){ baseMk.remove(); baseMk = null; }
+  if (!map) return;
+  if (styleReady) map.getSource('base').setData(S.shelter ? circle(S.shelter, safeR(S.shelter.bar)) : {type:'FeatureCollection', features:[]});
+  if (S.shelter) baseMk = Mk(S.shelter, '<div class="base">⌂</div>', () => openSheet('shelter'), 3);
 }
 function drawMission(){
   if (missionMk){ missionMk.remove(); missionMk = null; }
   if (!S.mission || !map) return;
-  missionMk = L.marker([S.mission.lat, S.mission.lon], {icon:L.divIcon({className:'', html:'<div class="flare"></div>', iconSize:[30,30]})}).addTo(map).on('click', () => openSheet('radio'));
+  missionMk = Mk(S.mission, '<div class="flare"></div>', () => openSheet('radio'), 2);
 }
-function poiIcon(p){ const c = CATS[p.cat], empty = lootedUntil(p) > Date.now();
-  return L.divIcon({className:'', html:`<div class="poi ${c.cls}${empty ? ' empty' : ''}">${c.s}</div>`, iconSize:[26,26]}); }
+function poiHtml(p){ const c = CATS[p.cat], empty = lootedUntil(p) > Date.now();
+  return `<div class="poi ${c.cls}${empty ? ' empty' : ''}">${c.s}</div>`; }
 const lootedUntil = p => (S.looted[p.id] || 0) + (p.cat === 'wreck' ? 2 : 1) * 45 * 60e3;
 
 /* ---------- Miejsca z OpenStreetMap ---------- */
@@ -177,7 +213,7 @@ async function fetchPois(p){
   list.push(...wrecks(p, els ? 8 : 22));
   if (!els) toast('Brak połączenia z mapą miejsc. Szukasz wśród wraków i ruin.', true);
   const known = new Set(pois.map(x => x.id));
-  for (const x of list) if (!known.has(x.id)){ x.mk = L.marker([x.lat, x.lon], {icon:poiIcon(x)}).addTo(map).on('click', () => openSheet('poi', x)); pois.push(x); }
+  for (const x of list) if (!known.has(x.id)){ x.mk = Mk(x, poiHtml(x), () => openSheet('poi', x)); pois.push(x); }
   fetching = false;
 }
 /* Wraki i ruiny generowane deterministycznie w siatce ~500 m, żeby zostawały na miejscu. */
@@ -211,10 +247,10 @@ function spawnZeds(dt){
 }
 function addZed(p, type){
   const z = {id:++zid, lat:p.lat, lon:p.lon, type, hp:type === 'runner' ? 3 : 3 + (Math.random() < .2 ? 1 : 0), st:'wander', hd:rnd(0, 360), stun:0};
-  z.mk = L.marker([p.lat, p.lon], {icon:zedIcon(z), interactive:false}).addTo(map);
+  z.mk = Mk(p, zedHtml(z), null, 4);
   zeds.push(z); return z;
 }
-const zedIcon = z => L.divIcon({className:'', html:`<div class="zed ${z.st === 'chase' ? 'chase' : ''} ${z.type}"></div>`, iconSize:[16,16]});
+const zedHtml = z => `<div class="zed ${z.st === 'chase' ? 'chase' : ''} ${z.type}"></div>`;
 function moveZeds(dt){
   const night = isNight(), base = S.shelter, sr = base ? safeR(base.bar) : 0;
   const detect = (night ? 90 : 55) + noise * (night ? 2.2 : 1.6);
@@ -228,8 +264,8 @@ function moveZeds(dt){
     else { sp = .3; if (Math.random() < dt * .1) z.hd += rnd(-90, 90); hd = z.hd; }
     const r = hd * Math.PI / 180, np = off(z, Math.sin(r) * sp * dt, Math.cos(r) * sp * dt);
     if (base && dist(np, base) < sr){ z.hd = bearing(base, z); continue; }
-    z.lat = np.lat; z.lon = np.lon; z.mk.setLatLng([z.lat, z.lon]);
-    if (was !== z.st){ z.mk.setIcon(zedIcon(z)); if (z.st === 'chase' && d > 25) groan(); }
+    z.lat = np.lat; z.lon = np.lon; z.mk.set(z.lat, z.lon);
+    if (was !== z.st){ z.mk.html(zedHtml(z)); if (z.st === 'chase' && d > 25) groan(); }
   }
 }
 
@@ -290,7 +326,7 @@ function flee(){
   if (!fight) return;
   if (Math.random() < (fight.z.type === 'runner' ? .3 : .55)){
     const z = fight.z, a = bearing(pos, z) * Math.PI / 180, np = off(pos, Math.sin(a) * 30, Math.cos(a) * 30);
-    z.lat = np.lat; z.lon = np.lon; z.stun = 6; z.mk.setLatLng([z.lat, z.lon]);
+    z.lat = np.lat; z.lon = np.lon; z.stun = 6; z.mk.set(z.lat, z.lon);
     log('Wyrywasz się i uciekasz. Masz kilka sekund przewagi.'); noise = 100; endFight(null);
   } else { $('#fHint').textContent = 'Złapał cię za rękaw!'; bitten(); fight && fightUi(); }
 }
@@ -370,11 +406,11 @@ function tick(){
   if ((uiT += dt) > .5){ uiT = 0; ui(); }
 }
 function movePlayer(dt){
-  const sp = running ? 3.2 : 1.4; let dx = 0, dy = 0;
+  const sp = (running ? 3.2 : 1.4) * (fast ? 5 : 1); let dx = 0, dy = 0;
   if (keys.ArrowUp || keys.w) dy += 1; if (keys.ArrowDown || keys.s) dy -= 1;
   if (keys.ArrowLeft || keys.a) dx -= 1; if (keys.ArrowRight || keys.d) dx += 1;
-  if (dx || dy){ target = null; const l = Math.hypot(dx, dy); setPos(off(pos, dx / l * sp * dt, dy / l * sp * dt), sp); }
-  else if (target){ const d = dist(pos, target); if (d < 1){ target = null; } else { const [x, y] = dxy(pos, target), s = Math.min(d, sp * dt); setPos(off(pos, x / d * s, y / d * s), sp); } }
+  if (dx || dy){ if (target){ target = null; drawTarget(); } follow = true; const l = Math.hypot(dx, dy); setPos(off(pos, dx / l * sp * dt, dy / l * sp * dt), sp); }
+  else if (target){ const d = dist(pos, target); if (d < 1){ target = null; drawTarget(); } else { const [x, y] = dxy(pos, target), s = Math.min(d, sp * dt); setPos(off(pos, x / d * s, y / d * s), sp); } }
   const moving = dx || dy || target;
   noise = Math.max(noise - 12 * dt, moving ? (running ? 70 : 18) : 4);
 }
@@ -382,25 +418,33 @@ function setPos(p, speed){
   if (pos){ const d = dist(pos, p); if (d < 200) S.dist += d; }
   pos = p; S.pos = p;
   if (searching && dist(pos, searching.p) > 45) cancelSearch('Oddaliłeś się. Przeszukiwanie przerwane.');
-  if (meMk) meMk.setLatLng([p.lat, p.lon]);
+  if (meMk) meMk.set(p.lat, p.lon);
+  if (map && follow && !fight){ const now = performance.now(); if (now - (setPos.t || 0) > 700){ setPos.t = now; map.easeTo({center:[p.lon, p.lat], duration:650, easing:x => x}); } }
+  if (target && S.mode === 'test' && styleReady) map.getSource('route').setData({type:'Feature', geometry:{type:'LineString', coordinates:[[p.lon, p.lat], [target.lon, target.lat]]}});
 }
 
 /* ---------- GPS ---------- */
-let watchId = null;
+let watchId = null, fast = false, fastHits = 0, slowHits = 0;
 function startGps(){
   return new Promise((res, rej) => {
     if (!('geolocation' in navigator)) return rej(new Error('Ta przeglądarka nie obsługuje GPS.'));
     let first = true;
     watchId = navigator.geolocation.watchPosition(g => {
       const p = {lat:g.coords.latitude, lon:g.coords.longitude}, acc = g.coords.accuracy, t = g.timestamp;
-      let sp = g.coords.speed;
-      if ((sp == null || isNaN(sp)) && lastGps){ const dts = (t - lastGps.t) / 1000; sp = dts > 0 ? dist(lastGps, p) / dts : 0; }
-      gpsSpeed = sp || 0;
-      paused = gpsSpeed > 7;
+      // Prędkość liczymy tylko z dokładnych odczytów. W budynku GPS skacze o dziesiątki metrów,
+      // więc pojedynczy skok nie może zatrzymać gry.
+      const good = acc <= 30;
+      let sp = good && g.coords.speed != null && !isNaN(g.coords.speed) ? g.coords.speed : null;
+      if (sp == null && good && lastGps && lastGps.acc <= 30){ const dts = (t - lastGps.t) / 1000; sp = dts >= 3 ? dist(lastGps, p) / dts : null; }
+      if (sp != null) gpsSpeed = sp; else if (!good) gpsSpeed = 0;
+      if (gpsSpeed > 7){ fastHits++; slowHits = 0; } else { slowHits++; fastHits = 0; }
+      if (!paused && fastHits >= 4) paused = true;
+      if (paused && slowHits >= 2) paused = false;
       $('#pause').hidden = !paused; if (paused) $('#pauseWhy').textContent = 'Poruszasz się szybciej niż 25 km/h. Nie grajemy w pojeździe.';
-      if (first){ first = false; lastGps = {...p, t}; res(p); return; }
-      if (acc > 40 && dist(pos, p) < acc) return; // szum GPS
-      lastGps = {...p, t}; setPos(p, gpsSpeed);
+      if (first){ first = false; lastGps = {...p, t, acc}; res(p); return; }
+      if (acc > 60) return; // zbyt niedokładny odczyt
+      if (pos && dist(pos, p) < Math.max(4, acc * .6)) return; // drżenie GPS w miejscu
+      lastGps = {...p, t, acc}; setPos(p, gpsSpeed);
     }, e => { if (first) rej(new Error(e.code === 1 ? 'Brak zgody na lokalizację. Zezwól w ustawieniach przeglądarki albo wybierz tryb testowy.' : 'Nie udało się ustalić pozycji. Wyjdź na otwarty teren i spróbuj ponownie.')); else toast('Utracono sygnał GPS.', true); },
     {enableHighAccuracy:true, maximumAge:2000, timeout:20000});
   });
@@ -450,7 +494,7 @@ function ui(){
   heartbeat(chasing && nd < 80 ? (nd < 30 ? 140 : 95) : 0);
   if (chasing && nd < 25) vib(60);
   $('[data-sheet=radio]').classList.toggle('alert', !!S.mission);
-  for (const p of pois) { const e = lootedUntil(p) > Date.now(); if (p.e !== e){ p.e = e; p.mk.setIcon(poiIcon(p)); } }
+  for (const p of pois) { const e = lootedUntil(p) > Date.now(); if (p.e !== e){ p.e = e; p.mk.html(poiHtml(p)); } }
 }
 
 /* ---------- Arkusze ---------- */
@@ -570,7 +614,7 @@ async function begin(mode){
   pos = p; S.pos = p;
   $('#start').hidden = true; $('#hud').hidden = false; $('#threat').hidden = false; $('#dock').hidden = false; $('#testPad').hidden = mode !== 'test';
   initMap(p); fetchPois(p); produce(); ui(); save();
-  if (mode === 'test') toast('Tryb testowy: dotknij mapy, by iść. Na komputerze możesz też używać strzałek lub WASD.');
+  if (mode === 'test') toast('Tryb testowy: dotknij mapy albo trzymaj strzałki na ekranie. „×5” przyspiesza chodzenie.');
   setInterval(tick, 200);
   if (location.hash === '#debug') window.SZ = {zed:(d = 20) => addZed(off(pos, 0, d), 'walker'), S:() => S};
 }
@@ -580,8 +624,10 @@ $('#againBtn').onclick = () => { localStorage.removeItem(SAVE); location.reload(
 $('#hitBtn').onclick = hit; $('#fleeBtn').onclick = flee;
 $('#track').addEventListener('pointerdown', e => { e.preventDefault(); hit(); });
 $('#sheetX').onclick = closeSheet;
-$('#centerBtn').onclick = () => map && pos && map.setView([pos.lat, pos.lon], Math.max(map.getZoom(), 16));
+$('#centerBtn').onclick = () => { if (!map || !pos) return; follow = true; map.easeTo({center:[pos.lon, pos.lat], zoom:Math.max(map.getZoom(), 16), duration:500}); };
 $('#runBtn').onclick = e => { running = !running; e.currentTarget.setAttribute('aria-pressed', running); };
+$('#fastBtn').onclick = e => { fast = !fast; e.currentTarget.setAttribute('aria-pressed', fast); };
+document.querySelectorAll('#pad [data-d]').forEach(b => { const k = b.dataset.d; const on = e => { e.preventDefault(); keys[k] = true; }, offk = () => { keys[k] = false; }; b.addEventListener('pointerdown', on); b.addEventListener('pointerup', offk); b.addEventListener('pointerleave', offk); b.addEventListener('pointercancel', offk); });
 document.querySelectorAll('[data-sheet]').forEach(b => b.onclick = () => openSheet(b.dataset.sheet));
 addEventListener('keydown', e => { if (fight && (e.key === ' ' || e.key === 'Enter')){ e.preventDefault(); hit(); return; } if (e.key === 'Escape') closeSheet(); keys[e.key] = true; if (e.key === 'Shift') running = true; });
 addEventListener('keyup', e => { keys[e.key] = false; if (e.key === 'Shift') running = false; });

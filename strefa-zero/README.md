@@ -11,7 +11,9 @@ Mroczna gra przetrwania w apokalipsie zombie, w którą grasz, chodząc po prawd
 - **Radio**: co jakiś czas pojawia się zrzut zaopatrzenia 300–1100 m od ciebie. Otwarcie skrzyni przyciąga hordę.
 - Noc w grze trwa od 21:00 do 5:00 według twojego zegara.
 
-Tryb testowy pozwala grać przy biurku: dotknij mapy albo użyj strzałek lub WASD, a Shift włącza bieg. W walce możesz uderzać spacją.
+Tryb testowy pozwala grać przy biurku: dotknij mapy, przytrzymaj strzałki na ekranie albo użyj klawiszy strzałek lub WASD. „Bieg” i Shift przyspieszają, a „×5” pięciokrotnie przyspiesza chodzenie. W walce możesz uderzać spacją.
+
+Mapę obracasz i pochylasz dwoma palcami. Przycisk „Ja” wraca do twojej pozycji.
 
 ## Publikacja (GitHub Pages)
 GPS w przeglądarce działa tylko przez HTTPS, więc gra potrzebuje hostingu.
@@ -22,7 +24,7 @@ GPS w przeglądarce działa tylko przez HTTPS, więc gra potrzebuje hostingu.
 Inne darmowe opcje: Netlify Drop (przeciągasz folder na app.netlify.com/drop) albo Cloudflare Pages.
 
 ## Dane i licencje
-- Mapa: © współtwórcy OpenStreetMap, kafelki © CARTO (darmowe do niekomercyjnego użytku z podanym źródłem).
+- Mapa: dane © współtwórcy OpenStreetMap, kafelki wektorowe OpenFreeMap (bez klucza) z własnym stylem w `mapstyle.js`. Gdy nie działają, gra przełącza się na kafelki rastrowe CARTO.
 - Miejsca: Overpass API (OpenStreetMap). Jeśli nie odpowiada, gra generuje wraki i ruiny.
-- Leaflet 1.9.4 (BSD-2) znajduje się w folderze `vendor/`.
+- MapLibre GL JS 4.7.1 (BSD-3) znajduje się w folderze `vendor/`.
 - Zapis gry przechowuje localStorage przeglądarki.
