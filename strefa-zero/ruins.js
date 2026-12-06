@@ -8,8 +8,8 @@
    Wszystko jest deterministyczne: te same miejsca wyglądają tak samo przy każdej wizycie. */
 window.SZ_RUINS = (() => {
   let map = null, timer = null, flick = null, ok = false;
-  const cars = new Map(), fires = new Map(), scars = new Map();
-  const MAX_CARS = 450, MAX_FIRES = 60, MAX_SCARS = 220;
+  const cars = new Map(), fires = new Map(), scars = new Map(), smoulder = new Map();
+  const MAX_CARS = 450, MAX_FIRES = 80, MAX_SCARS = 220;
 
   // Prosty, powtarzalny hash z liczb.
   const hash = (...n) => { let h = 2166136261; for (const v of n){ h ^= Math.round(v * 1e5) | 0; h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
@@ -31,15 +31,70 @@ window.SZ_RUINS = (() => {
       if (burnt){ g.fillStyle = 'rgba(120,40,10,.6)'; g.fillRect(2, 2, 3, 3); g.fillRect(w - 6, h - 8, 3, 4); }
     });
   }
-  function smokeImg(){
-    return sprite(64, 110, (g, w, h) => {
-      for (let i = 0; i < 9; i++){
-        const y = h - 8 - i * 11, x = w / 2 + Math.sin(i * 1.3) * (4 + i * 1.4), r = 7 + i * 2.6;
-        const gr = g.createRadialGradient(x, y, 0, x, y, r);
-        gr.addColorStop(0, `rgba(105,92,80,${.6 - i * .05})`); gr.addColorStop(1, "rgba(105,92,80,0)");
-        g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-      }
-    });
+  /* ---- Animowany ogień i dym: klatki rysowane raz, potem podmieniane w atlasie mapy ---- */
+  const FN = 10, SN = 14, TAU = Math.PI * 2;
+  let flameF = null, smokeF = null, smallF = null;
+  function frames(n, w, h, draw){ const out = []; for (let i = 0; i < n; i++) out.push(sprite(w, h, (g, W, H) => draw(g, W, H, i / n))); return out; }
+  function flame(g, W, H, t){
+    g.globalCompositeOperation = 'lighter';
+    const base = H - 16;
+    // Szeroka, czerwona poświata u podstawy.
+    let gr = g.createRadialGradient(W / 2, base, 1, W / 2, base, W * .55);
+    gr.addColorStop(0, 'rgba(255,120,30,.55)'); gr.addColorStop(1, 'rgba(255,60,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    // Języki ognia: każdy faluje z inną fazą, pętla jest bezszwowa.
+    if ('filter' in g) g.filter = 'blur(1.1px)';
+    const tongues = 9;
+    for (let k = 0; k < tongues; k++){
+      const ph = k * 1.7, x = W / 2 + (k - (tongues - 1) / 2) * W * .07;
+      const ht = H * (.38 + .22 * (Math.sin(TAU * t * 2 + ph) * .5 + .5) + .12 * Math.sin(TAU * t + ph * 2)) * (1 - Math.abs(k - (tongues - 1) / 2) * .1);
+      const sway = Math.sin(TAU * t * 3 + ph) * W * .07, wd = W * (.13 + .03 * Math.sin(TAU * t * 2 + k));
+      const tipX = x + sway, tipY = base - ht;
+      gr = g.createLinearGradient(0, base, 0, tipY);
+      gr.addColorStop(0, 'rgba(255,245,200,.95)'); gr.addColorStop(.25, 'rgba(255,190,70,.85)');
+      gr.addColorStop(.6, 'rgba(235,85,15,.55)'); gr.addColorStop(1, 'rgba(150,25,0,0)');
+      g.fillStyle = gr; g.beginPath(); g.moveTo(x - wd, base);
+      g.bezierCurveTo(x - wd * 1.1, base - ht * .45, tipX - wd * .4, tipY + ht * .25, tipX, tipY);
+      g.bezierCurveTo(tipX + wd * .4, tipY + ht * .25, x + wd * 1.1, base - ht * .45, x + wd, base);
+      g.closePath(); g.fill();
+    }
+    // Rozżarzony środek.
+    gr = g.createRadialGradient(W / 2, base - H * .08, 0, W / 2, base - H * .08, W * .2);
+    gr.addColorStop(0, 'rgba(255,250,220,.6)'); gr.addColorStop(1, 'rgba(255,200,90,0)');
+    g.fillStyle = gr; g.beginPath(); g.ellipse(W / 2, base - H * .08, W * .2, H * .1, 0, 0, TAU); g.fill();
+    if ('filter' in g) g.filter = 'none';
+    // Miękkie wygaszenie dołu, żeby płomień nie miał prostej, uciętej podstawy.
+    g.globalCompositeOperation = 'destination-out';
+    const fade = g.createLinearGradient(0, base - 10, 0, H);
+    fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(.55, 'rgba(0,0,0,.7)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
+    g.fillStyle = fade; g.fillRect(0, base - 10, W, H - base + 10);
+    g.globalCompositeOperation = 'lighter';
+    // Iskry unoszące się w górę.
+    for (let i = 0; i < 9; i++){
+      const p = (t * 2 + i / 9) % 1, sx = W / 2 + Math.sin(i * 2.3 + p * 6) * W * .3 * p, sy = base - H * .25 - p * H * .7;
+      g.fillStyle = `rgba(255,${200 - p * 120 | 0},80,${(1 - p) * .9})`; g.fillRect(sx, sy, 1.2, 1.2);
+    }
+  }
+  function smoke(g, W, H, t, dense){
+    const M = dense ? 16 : 10;
+    for (let i = 0; i < M; i++){
+      const p = (i / M + t) % 1, y = H - 6 - p * (H - 20);
+      const x = W * .4 + Math.pow(p, 1.6) * W * .2 + Math.sin(p * 7 + i * 1.9) * W * .05;
+      const r = W * (.1 + p * .36), a = +((p < .08 ? p / .08 : 1) * Math.pow(1 - p, .6) * (dense ? 1 : .75)).toFixed(3);
+      // Dół kłębów podświetlony ogniem, góra zimna i szara.
+      const c = p < .25 ? [185 - p * 300, 118 - p * 60, 70 - p * 10] : [128, 121, 112];
+      const gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`);
+      gr.addColorStop(.6, `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a * .5})`);
+      gr.addColorStop(1, `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},0)`);
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+    }
+  }
+  function buildFrames(){
+    if (flameF) return;
+    flameF = frames(FN, 40, 80, flame);
+    smokeF = frames(SN, 110, 230, (g, W, H, t) => smoke(g, W, H, t, true));
+    smallF = frames(SN, 70, 150, (g, W, H, t) => smoke(g, W, H, t, false));
   }
 
   function addLayers(){
@@ -49,7 +104,12 @@ window.SZ_RUINS = (() => {
     if (!map.hasImage('car-grey')) map.addImage('car-grey', carImg('#5d605b'), {pixelRatio:2});
     if (!map.hasImage('car-white')) map.addImage('car-white', carImg('#9a978c'), {pixelRatio:2});
     if (!map.hasImage('car-burnt')) map.addImage('car-burnt', carImg('#211c18', true), {pixelRatio:2});
-    if (!map.hasImage('smoke')) map.addImage('smoke', smokeImg(), {pixelRatio:2});
+    buildFrames();
+    for (let j = 0; j < 3; j++){
+      if (!map.hasImage('flame-' + j)) map.addImage('flame-' + j, flameF[j * 3 % FN], {pixelRatio:2});
+      if (!map.hasImage('smoke-' + j)) map.addImage('smoke-' + j, smokeF[j * 5 % SN], {pixelRatio:2});
+    }
+    if (!map.hasImage('smoke-s')) map.addImage('smoke-s', smallF[0], {pixelRatio:2});
 
     if (vector){
       // Popękany asfalt i dziury w jezdniach.
@@ -78,16 +138,33 @@ window.SZ_RUINS = (() => {
       layout:{'icon-image':['get', 'img'], 'icon-rotate':['get', 'rot'], 'icon-rotation-alignment':'map', 'icon-pitch-alignment':'map',
         'icon-allow-overlap':true, 'icon-ignore-placement':true, 'icon-size':['interpolate', ['exponential', 2], ['zoom'], 15.5, .6, 16.5, 1.1, 18, 2.4, 20, 8]}}, before);
     map.addSource('ruin-fires', {type:'geojson', data:fc(fires)});
+    // Dymiące się leje (bez ognia).
+    map.addSource('ruin-smoulder', {type:'geojson', data:fc(smoulder)});
+    // Ciemna łuna dymu nad okolicą pożaru, potem jasna łuna ognia na ziemi.
+    map.addLayer({id:'ruin-haze', type:'circle', source:'ruin-fires', minzoom:13,
+      paint:{'circle-color':'#2a2420', 'circle-blur':1, 'circle-opacity':.35, 'circle-pitch-alignment':'map',
+        'circle-radius':['interpolate', ['exponential', 2], ['zoom'], 13, 14, 16, 110, 18, 440]}});
     map.addLayer({id:'ruin-fire-glow', type:'circle', source:'ruin-fires', minzoom:13,
-      paint:{'circle-color':'#ff6a1e', 'circle-blur':1, 'circle-opacity':.55, 'circle-pitch-alignment':'map',
-        'circle-radius':['interpolate', ['exponential', 2], ['zoom'], 13, 6, 16, 45, 18, 160]}});
-    map.addLayer({id:'ruin-fire-core', type:'circle', source:'ruin-fires', minzoom:15,
-      paint:{'circle-color':'#ffc46a', 'circle-blur':.8, 'circle-opacity':.8, 'circle-pitch-alignment':'map',
-        'circle-radius':['interpolate', ['exponential', 2], ['zoom'], 15, 3, 18, 20]}});
-    map.addLayer({id:'ruin-smoke', type:'symbol', source:'ruin-fires', minzoom:14.5,
-      layout:{'icon-image':'smoke', 'icon-anchor':'bottom', 'icon-allow-overlap':true, 'icon-ignore-placement':true,
-        'icon-size':['interpolate', ['linear'], ['zoom'], 14.5, .7, 18, 2.2]},
-      paint:{'icon-opacity':.85}});
+      paint:{'circle-color':'#ff6a1e', 'circle-blur':1, 'circle-opacity':.5, 'circle-pitch-alignment':'map',
+        'circle-radius':['interpolate', ['exponential', 2], ['zoom'], 13, 6, 16, 50, 18, 190]}});
+    const lift = ['interpolate', ['exponential', 2], ['zoom'], 15, ['literal', [0, -3]], 17, ['literal', [0, -12]], 19, ['literal', [0, -48]]];
+    const v3 = ['to-string', ['%', ['get', 'v'], 3]];
+    map.addLayer({id:'ruin-smoulder', type:'symbol', source:'ruin-smoulder', minzoom:15,
+      layout:{'icon-image':'smoke-s', 'icon-anchor':'bottom', 'icon-allow-overlap':true, 'icon-ignore-placement':true,
+        'icon-size':['interpolate', ['linear'], ['zoom'], 15, .5, 18, 1.6]}, paint:{'icon-opacity':.75}});
+    map.addLayer({id:'ruin-smoke', type:'symbol', source:'ruin-fires', minzoom:14,
+      layout:{'icon-image':['concat', 'smoke-', v3], 'icon-anchor':'bottom', 'icon-allow-overlap':true, 'icon-ignore-placement':true,
+        'icon-size':['interpolate', ['linear'], ['zoom'], 14, .6, 16, 1.2, 18, 2.6, 19, 3.6]},
+      paint:{'icon-opacity':1, 'icon-translate':lift, 'icon-translate-anchor':'viewport'}});
+    // Druga, szersza smuga dymu nad każdym pożarem: dym się rozlewa i ciągnie z wiatrem.
+    map.addLayer({id:'ruin-smoke2', type:'symbol', source:'ruin-fires', minzoom:14,
+      layout:{'icon-image':['concat', 'smoke-', ['to-string', ['%', ['+', ['get', 'v'], 1], 3]]], 'icon-anchor':'bottom-left', 'icon-allow-overlap':true, 'icon-ignore-placement':true,
+        'icon-size':['interpolate', ['linear'], ['zoom'], 14, .9, 16, 1.8, 18, 3.8, 19, 5], 'icon-rotate':12, 'icon-offset':[-30, -40]},
+      paint:{'icon-opacity':.6, 'icon-translate':lift, 'icon-translate-anchor':'viewport'}}, 'ruin-smoke');
+    map.addLayer({id:'ruin-flames', type:'symbol', source:'ruin-fires', minzoom:15,
+      layout:{'icon-image':['concat', 'flame-', v3], 'icon-anchor':'bottom', 'icon-allow-overlap':true, 'icon-ignore-placement':true,
+        'icon-size':['interpolate', ['exponential', 1.6], ['zoom'], 15, .45, 16, .75, 17, 1.2, 18, 2, 19, 3.2]},
+      paint:{'icon-opacity':1, 'icon-translate':lift, 'icon-translate-anchor':'viewport'}});
     ok = true;
   }
 
@@ -104,6 +181,7 @@ window.SZ_RUINS = (() => {
         if (r > .22){ scars.set(key, null); continue; }
         const lat = (gy + hash(gx, gy, 1) - .5) * step, lng = (gx + hash(gy, gx, 2) - .5) * step * 1.6;
         scars.set(key, {type:'Feature', properties:{t:r < .07 ? 'crater' : 'soot', r:r < .07 ? 3 + r * 40 : 6 + r * 30}, geometry:{type:'Point', coordinates:[lng, lat]}});
+        if (r < .045 && !smoulder.has(key)) smoulder.set(key, {type:'Feature', properties:{}, geometry:{type:'Point', coordinates:[lng, lat]}});
       }
       for (const [k, v] of scars) if (!v) scars.delete(k);
 
@@ -133,32 +211,43 @@ window.SZ_RUINS = (() => {
           const ring = f.geometry.type === 'Polygon' ? f.geometry.coordinates[0] : f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates[0][0] : null;
           if (!ring || ring.length < 3) continue;
           const p = ring[0], key = p[0].toFixed(5) + ',' + p[1].toFixed(5);
-          if (fires.has(key) || hash(p[0], p[1], 7) > .045) continue;
+          if (fires.has(key) || hash(p[0], p[1], 7) > .055) continue;
           let x = 0, y = 0; for (const q of ring){ x += q[0]; y += q[1]; } x /= ring.length; y /= ring.length;
-          fires.set(key, {type:'Feature', properties:{}, geometry:{type:'Point', coordinates:[x, y]}});
+          fires.set(key, {type:'Feature', properties:{v:Math.floor(hash(x, y, 5) * 999)}, geometry:{type:'Point', coordinates:[x, y]}});
         }
       }
       map.getSource('ruin-scars').setData(fc(scars));
       map.getSource('ruin-cars').setData(fc(cars));
       map.getSource('ruin-fires').setData(fc(fires));
+      map.getSource('ruin-smoulder').setData(fc(smoulder));
     } catch(e){ console.warn('Ruiny:', e); }
   }
 
-  function flicker(){
-    if (!ok || !map.getLayer('ruin-fire-glow') || document.hidden) return;
-    const t = performance.now() / 1000;
-    map.setPaintProperty('ruin-fire-glow', 'circle-opacity', .42 + Math.sin(t * 7.3) * .06 + Math.sin(t * 13.1) * .05 + Math.random() * .06);
-    map.setPaintProperty('ruin-fire-core', 'circle-opacity', .65 + Math.random() * .3);
-    map.setPaintProperty('ruin-smoke', 'icon-opacity', .7 + Math.sin(t * .8) * .12);
+  let fi = 0, si = 0, lastF = 0, lastS = 0, raf = 0;
+  function animate(now){
+    raf = requestAnimationFrame(animate);
+    if (!ok || document.hidden || !map.getLayer('ruin-flames') || map.getZoom() < 14) return;
+    if (now - lastF > 75){
+      lastF = now; fi = (fi + 1) % FN;
+      for (let j = 0; j < 3; j++) map.updateImage('flame-' + j, flameF[(fi + j * 3) % FN]);
+      const t = now / 1000;
+      map.setPaintProperty('ruin-fire-glow', 'circle-opacity', .4 + Math.sin(t * 7.3) * .07 + Math.sin(t * 13.1) * .05 + Math.random() * .08);
+    }
+    if (now - lastS > 120){
+      lastS = now; si = (si + 1) % SN;
+      for (let j = 0; j < 3; j++) map.updateImage('smoke-' + j, smokeF[(si + j * 5) % SN]);
+      map.updateImage('smoke-s', smallF[si]);
+    }
   }
 
   return {
+    _frames:() => ({flameF, smokeF}),
     init(m){
       map = m; ok = false;
       try { addLayers(); } catch(e){ console.warn('Ruiny: nie udało się dodać warstw', e); return; }
       const later = () => { clearTimeout(timer); timer = setTimeout(scan, 400); };
       if (!m._szRuins){ m._szRuins = true; m.on('moveend', later); m.on('sourcedata', e => { if (e.sourceId === 'omt' && e.isSourceLoaded) later(); }); }
-      clearInterval(flick); flick = setInterval(flicker, 160);
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(animate);
       later();
     },
   };
