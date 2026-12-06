@@ -272,13 +272,13 @@ function moveZeds(dt){
 /* ---------- Walka ----------
    Na ciele zombie pojawiają się świecące punkty. Dotknij punktu, zanim zgaśnie, a zadasz cios.
    Punkt na głowie zadaje +1 obrażeń. Każdy cios odpycha zombie. Gdy dojdzie do ciebie, gryzie. */
-const SPOTS = [[50,13,true],[44,34],[58,40],[50,52],[30,38],[72,36],[42,66],[60,70],[22,30],[80,30]];
+const SPOTS = [[51,17,true],[46,36],[59,40],[50,52],[26,52],[78,40],[41,72],[61,74],[21,68],[89,46]];
 function startFight(z){
   if (fight) return;
   fight = {z, bite:0, biteEvery:z.type === 'runner' ? 2.7 : 3.6, spots:[], next:.35, raf:0, t:performance.now(), mx:z.hp};
   target = null; closeSheet();
   $('#fight').hidden = false; $('#fType').textContent = z.type === 'runner' ? 'Biegacz' : 'Szwendacz';
-  $('#fHint').textContent = 'Dotykaj świecących punktów na zombie';
+  $('#fHint').textContent = 'Dotykaj celowników na zombie, zanim znikną';
   $('#zfig').classList.toggle('runner', z.type === 'runner');
   fightUi(); vib([80, 40, 120]); groan(true);
   fight.raf = requestAnimationFrame(fightLoop);
@@ -299,11 +299,13 @@ function spawnSpot(){
   const el = document.createElement('button');
   el.className = 'spot' + (head ? ' head' : ''); el.setAttribute('aria-label', head ? 'Cios w głowę' : 'Cios');
   const sz = head ? Math.round(w.size * .85) : w.size;
-  el.style.cssText = `left:${x}%;top:${y}%;width:${sz}px;height:${sz}px;--life:${life}s`;
-  const s = {i, el, head, left:life};
+  el.style.cssText = `width:${sz}px;height:${sz}px;--life:${life}s`;
+  const s = {i, el, head, left:life, x, y}; placeSpot(s);
   el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); strike(s); });
   $('#arena').appendChild(el); fight.spots.push(s);
 }
+function placeSpot(s){ const a = $('#arena').getBoundingClientRect(), f = $('#zfig').getBoundingClientRect();
+  s.el.style.left = (f.left - a.left + f.width * s.x / 100) + 'px'; s.el.style.top = (f.top - a.top + f.height * s.y / 100) + 'px'; }
 function removeSpot(s){ s.el.remove(); fight.spots = fight.spots.filter(x => x !== s); }
 function fightLoop(now){
   if (!fight) return;
@@ -313,8 +315,10 @@ function fightLoop(now){
   if (fight.next <= 0 && fight.spots.length < 2){ spawnSpot(); fight.next = rnd(.45, .75); }
   for (const s of [...fight.spots]){ s.left -= dt; if (s.left <= 0) removeSpot(s); }
   const k = clamp(fight.bite / fight.biteEvery, 0, 1);
-  $('#zfig').style.transform = `scale(${(.78 + k * .34).toFixed(3)})`;
+  $('#zfig').style.transform = `scale(${(.62 + k * .5).toFixed(3)})`;
+  $('.scene .lamp').style.opacity = (1 - k * .5).toFixed(2);
   $('#biteI').style.width = k * 100 + '%';
+  for (const s of fight.spots) placeSpot(s);
   if (fight.bite >= fight.biteEvery){ fight.bite = 0; bitten(); if (!fight) return; }
   fight.raf = requestAnimationFrame(fightLoop);
 }
@@ -325,6 +329,7 @@ function strike(s){
   fight.z.hp -= dmg; fight.bite = Math.max(0, fight.bite - 1.1); fight.next = Math.min(fight.next, .3); vib(40);
   $('#fHint').textContent = s.head ? `Cios w głowę! −${dmg}` : `Trafiony! −${dmg}`;
   const f = $('#zfig'); f.classList.remove('flinch'); void f.offsetWidth; f.classList.add('flinch');
+  const sp = $('.splat'); sp.classList.remove('on'); void sp.offsetWidth; sp.classList.add('on');
   if (S.wep && --S.wep.dur <= 0){ toast(ITEMS[S.wep.id].n + ' pęka.', true); log(ITEMS[S.wep.id].n + ' pęka w trakcie walki.', true); S.wep = null; }
   if (fight.z.hp <= 0){ endFight(true); return; }
   fightUi();
