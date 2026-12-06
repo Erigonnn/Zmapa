@@ -1,0 +1,28 @@
+# Strefa Zero
+
+Mroczna gra przetrwania w apokalipsie zombie, w którą grasz, chodząc po prawdziwej okolicy. Działa w przeglądarce telefonu i nie wymaga instalacji.
+
+## Jak grać
+- **Szabruj**: sklepy, apteki, stacje i posterunki z OpenStreetMap to miejsca z łupami. Podejdź na 40 m i przeszukaj. Po 45 minutach znów coś się w nich pojawia.
+- **Unikaj**: zombie widzą cię z około 55 m za dnia i 90 m nocą, a hałas (bieg, przeszukiwanie) zwiększa ten zasięg. Szwendacza za dnia przegonisz marszem. Biegacze pojawiają się nocą.
+- **Walcz**: uderzaj, gdy wskazówka jest w czerwonym polu. Środek pola to trafienie w głowę. Ugryzienie może zakazić.
+- **Przetrwaj**: głód, pragnienie i infekcja spadają w prawdziwym czasie. Infekcję leczysz antybiotykami z aptek.
+- **Schronienie**: zajmij je w dowolnym miejscu. W środku zombie nie wejdą, a rany się goją. Rozbudowy: barykady, deszczówka, ogródek, warsztat i radiostacja.
+- **Radio**: co jakiś czas pojawia się zrzut zaopatrzenia 300–1100 m od ciebie. Otwarcie skrzyni przyciąga hordę.
+- Noc w grze trwa od 21:00 do 5:00 według twojego zegara.
+
+Tryb testowy pozwala grać przy biurku: dotknij mapy albo użyj strzałek lub WASD, a Shift włącza bieg. W walce możesz uderzać spacją.
+
+## Publikacja (GitHub Pages)
+GPS w przeglądarce działa tylko przez HTTPS, więc gra potrzebuje hostingu.
+1. Załóż nowe publiczne repozytorium na GitHubie i wgraj do niego wszystkie pliki z tego folderu (*Add file → Upload files*).
+2. Wejdź w *Settings → Pages → Branch: main / (root) → Save*.
+3. Po około minucie gra będzie dostępna pod adresem `https://TWOJ-LOGIN.github.io/NAZWA-REPO/`. Otwórz go w telefonie i dodaj do ekranu głównego.
+
+Inne darmowe opcje: Netlify Drop (przeciągasz folder na app.netlify.com/drop) albo Cloudflare Pages.
+
+## Dane i licencje
+- Mapa: © współtwórcy OpenStreetMap, kafelki © CARTO (darmowe do niekomercyjnego użytku z podanym źródłem).
+- Miejsca: Overpass API (OpenStreetMap). Jeśli nie odpowiada, gra generuje wraki i ruiny.
+- Leaflet 1.9.4 (BSD-2) znajduje się w folderze `vendor/`.
+- Zapis gry przechowuje localStorage przeglądarki.

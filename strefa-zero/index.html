@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b0c0b">
+<title>Strefa Zero</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=IBM+Plex+Sans+Condensed:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map"></div>
+<div id="vignette"></div>
+
+<!-- HUD -->
+<header id="hud" hidden>
+  <div class="bars">
+    <div class="bar" id="bHp"><span>Zdrowie</span><i></i></div>
+    <div class="bar" id="bFood"><span>Głód</span><i></i></div>
+    <div class="bar" id="bWater"><span>Pragnienie</span><i></i></div>
+    <div class="bar inf" id="bInf"><span>Infekcja</span><i></i></div>
+  </div>
+  <div class="meta"><b id="clock">--:--</b><span id="dayInfo">Dzień 1</span></div>
+</header>
+
+<div id="threat" hidden><div id="arrow">▲</div><div><b id="threatT">Cisza</b><small id="threatS">Nikt cię nie widzi</small></div><div class="noise"><span>Hałas</span><i id="noiseI"></i></div></div>
+<div id="toast" role="status"></div>
+
+<nav id="dock" hidden>
+  <button data-sheet="bag"><svg viewBox="0 0 24 24"><path d="M7 8V6a5 5 0 0 1 10 0v2h2l1 13H4L5 8zm2 0h6V6a3 3 0 0 0-6 0z"/></svg>Plecak</button>
+  <button data-sheet="shelter"><svg viewBox="0 0 24 24"><path d="M12 3 2 11h3v10h5v-6h4v6h5V11h3z"/></svg>Schron</button>
+  <button id="centerBtn"><svg viewBox="0 0 24 24"><path d="M11 2h2v3.1A7 7 0 0 1 18.9 11H22v2h-3.1A7 7 0 0 1 13 18.9V22h-2v-3.1A7 7 0 0 1 5.1 13H2v-2h3.1A7 7 0 0 1 11 5.1zm1 5a5 5 0 1 0 0 10 5 5 0 0 0 0-10m0 3a2 2 0 1 1 0 4 2 2 0 0 1 0-4"/></svg>Ja</button>
+  <button data-sheet="radio"><svg viewBox="0 0 24 24"><path d="M4 9h16v12H4zm4 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6m6 1v2h4v-2zm0 3v2h4v-2zM6 8l12-5 .8 1.8L10.6 8z"/></svg>Radio</button>
+  <button data-sheet="log"><svg viewBox="0 0 24 24"><path d="M6 2h11l3 3v17H6zm3 6v2h8V8zm0 4v2h8v-2zm0 4v2h5v-2z"/></svg>Dziennik</button>
+</nav>
+<div id="testPad" hidden><button id="runBtn" aria-pressed="false">Bieg</button><span>Tryb testowy: dotknij mapy, żeby iść</span></div>
+
+<section id="sheet" hidden><div class="grab"></div><button class="x" id="sheetX" aria-label="Zamknij">✕</button><div id="sheetBody"></div></section>
+
+<!-- Walka -->
+<section id="fight" hidden>
+  <div class="fbox">
+    <p class="ftype" id="fType">Szwendacz</p>
+    <h2 id="fTitle">Jest tuż przy tobie</h2>
+    <div class="zhp" id="zHp"></div>
+    <div class="track" id="track"><div class="zone" id="zone"></div><div class="needle" id="needle"></div></div>
+    <div class="bite"><i id="biteI"></i></div>
+    <p class="fhint" id="fHint">Uderz, gdy wskazówka jest w czerwonym polu</p>
+    <div class="fbtns"><button id="hitBtn" class="big">Uderz</button><button id="fleeBtn">Uciekaj</button></div>
+    <p class="fwep" id="fWep"></p>
+  </div>
+</section>
+
+<!-- Start -->
+<section id="start" class="screen">
+  <div class="sbox">
+    <h1>Strefa Zero</h1>
+    <p class="lead">Minęło dziewięć dni od ewakuacji. Sieć milczy, a ulice twojej okolicy należą do nich. Masz plecak, nóż i własne nogi.</p>
+    <p>Żeby przeżyć, chodź po prawdziwej okolicy: przeszukuj apteki i sklepy, unikaj hord, zbuduj schronienie i słuchaj radia.</p>
+    <div class="warn"><b>Zanim wyjdziesz</b><ul><li>Patrz na drogę, a nie w telefon, zwłaszcza na przejściach.</li><li>Gra zatrzymuje się, gdy jedziesz szybciej niż 25 km/h.</li><li>Nie wchodź na teren prywatny ani do pustostanów. Wystarczy podejść na 40 m.</li><li>Po zmroku graj tylko tam, gdzie czujesz się bezpiecznie.</li></ul></div>
+    <div class="sbtns"><button id="gpsBtn" class="big">Wyjdź na zewnątrz (GPS)</button><button id="testBtn">Tryb testowy (bez GPS)</button></div>
+    <p class="small" id="startMsg"></p>
+  </div>
+</section>
+
+<section id="dead" class="screen" hidden>
+  <div class="sbox"><h1>Nie żyjesz</h1><p class="lead" id="deadWhy"></p><div id="deadStats" class="stats"></div><div class="sbtns"><button id="againBtn" class="big">Zacznij od nowa</button></div></div>
+</section>
+
+<section id="pause" class="screen" hidden>
+  <div class="sbox"><h1>Wstrzymano</h1><p class="lead" id="pauseWhy"></p><p class="small">Gra wznowi się sama, gdy zwolnisz do tempa marszu.</p></div>
+</section>
+
+<script src="vendor/leaflet.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

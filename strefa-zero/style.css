@@ -1,0 +1,116 @@
+/* Strefa Zero — mroczny survival. Kolory: popiół, sadza, zaschnięta krew, żółć ostrzegawcza. */
+:root{--bg:#0b0c0b;--panel:#151715;--panel2:#1d201d;--line:#2d322d;--ink:#e3e1d9;--mute:#8d918a;--blood:#b3261e;--blood2:#e04a3c;--warn:#d6a335;--ok:#7f9f6a;--inf:#7fae3a;
+--top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 "IBM Plex Sans Condensed",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+h1,h2,h3{font-family:"Special Elite",ui-monospace,monospace;font-weight:400;line-height:1.05;margin:0 0 .4em}
+button{font:600 16px "IBM Plex Sans Condensed",sans-serif;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 14px;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+button.big{background:var(--blood);border-color:var(--blood2);color:#fff}
+button:focus-visible{outline:2px solid var(--warn);outline-offset:2px}
+[hidden]{display:none!important}
+
+#map{position:fixed;inset:0;background:#111}
+.leaflet-tile-pane{filter:grayscale(.85) contrast(1.15) brightness(.8) sepia(.15)}
+body.night .leaflet-tile-pane{filter:grayscale(1) contrast(1.2) brightness(.45)}
+.leaflet-container{background:#111;font-family:inherit}
+.leaflet-control-attribution{background:rgba(0,0,0,.6)!important;color:#777!important;font-size:10px}
+.leaflet-control-attribution a{color:#999!important}
+#vignette{position:fixed;inset:0;pointer-events:none;z-index:400;background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.75) 100%);transition:box-shadow .4s}
+body.night #vignette{background:radial-gradient(circle at 50% 52%,transparent 12%,rgba(0,0,0,.55) 30%,rgba(0,0,0,.92) 70%)}
+body.hurt #vignette{box-shadow:inset 0 0 120px 30px rgba(179,38,30,.55)}
+
+/* Markery */
+.me{width:22px;height:22px;border-radius:50%;background:#e3e1d9;border:3px solid #0b0c0b;box-shadow:0 0 0 3px rgba(227,225,217,.35)}
+.me::after{content:"";position:absolute;inset:-14px;border-radius:50%;border:2px solid rgba(227,225,217,.4);animation:ping 2s infinite}
+@keyframes ping{from{transform:scale(.4);opacity:1}to{transform:scale(1.4);opacity:0}}
+.zed{width:16px;height:16px;border-radius:50%;background:#5e1410;border:2px solid #e04a3c;box-shadow:0 0 10px rgba(224,74,60,.7)}
+.zed.chase{background:#e04a3c;animation:throb .8s infinite}
+.zed.runner{border-radius:3px;transform:rotate(45deg)}
+@keyframes throb{50%{box-shadow:0 0 18px 4px rgba(224,74,60,.9)}}
+.poi{width:26px;height:26px;border-radius:4px;background:#22261f;border:1.5px solid var(--warn);color:var(--warn);display:grid;place-items:center;font:700 13px "IBM Plex Sans Condensed";box-shadow:0 2px 6px #000}
+.poi.med{border-color:#d9d4c7;color:#d9d4c7}.poi.mil{border-color:var(--ok);color:var(--ok)}
+.poi.empty{opacity:.35;filter:grayscale(1)}
+.base{width:34px;height:34px;display:grid;place-items:center;background:#0b0c0b;border:2px solid var(--ok);border-radius:6px;color:var(--ok);font:700 18px "Special Elite"}
+.flare{width:30px;height:30px;border-radius:50%;background:radial-gradient(circle,#ffcf6a 0 25%,rgba(214,163,53,.4) 50%,transparent 70%);animation:ping 1.4s infinite}
+
+/* HUD */
+#hud{position:fixed;z-index:500;top:calc(var(--top) + 8px);left:8px;right:8px;display:flex;gap:10px;align-items:flex-start;background:rgba(11,12,11,.82);border:1px solid var(--line);border-radius:8px;padding:8px 10px;backdrop-filter:blur(4px)}
+.bars{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:5px 12px}
+.bar span{font-size:12px;color:var(--mute);display:block;line-height:1.2}
+.bar i{display:block;height:6px;background:#2a2d2a;border-radius:3px;overflow:hidden;position:relative}
+.bar i::after{content:"";position:absolute;inset:0;width:var(--v,100%);background:var(--c,var(--ink));transition:width .4s}
+#bHp{--c:var(--blood2)}#bFood{--c:var(--warn)}#bWater{--c:#6a9bc0}#bInf{--c:var(--inf)}
+.bar.low span{color:var(--blood2)}
+.meta{text-align:right;display:flex;flex-direction:column;font-size:13px;color:var(--mute);white-space:nowrap}
+.meta b{font:400 22px "Special Elite";color:var(--ink)}
+
+#threat{position:fixed;z-index:500;left:8px;right:8px;bottom:calc(var(--bot) + 84px);display:flex;align-items:center;gap:12px;background:rgba(11,12,11,.85);border:1px solid var(--line);border-radius:8px;padding:8px 12px;max-width:520px;margin:0 auto}
+#threat.danger{border-color:var(--blood2);box-shadow:0 0 0 1px var(--blood2),0 0 30px rgba(224,74,60,.3)}
+#arrow{font-size:22px;color:var(--mute);width:28px;text-align:center;transition:transform .3s}
+#threat.danger #arrow{color:var(--blood2)}
+#threat b{display:block;font-weight:600}#threat small{color:var(--mute);font-size:13px}
+#threat>div:nth-child(2){flex:1}
+.noise{width:70px;text-align:right}.noise span{font-size:12px;color:var(--mute)}
+.noise i{display:block;height:6px;border-radius:3px;background:#2a2d2a;position:relative;overflow:hidden}
+#noiseI::after{content:"";position:absolute;inset:0;width:var(--v,0%);background:var(--warn)}
+
+#dock{position:fixed;z-index:500;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:6px 6px calc(var(--bot) + 6px);background:rgba(11,12,11,.92);border-top:1px solid var(--line)}
+#dock button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:500;padding:6px 0;min-height:56px;background:transparent;border:0;color:var(--mute)}
+#dock svg{width:24px;height:24px;fill:currentColor}
+#dock button.alert{color:var(--warn)}
+#testPad{position:fixed;z-index:500;right:8px;top:calc(var(--top) + 104px);display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:12px;color:var(--mute)}
+#testPad span{background:rgba(0,0,0,.7);padding:2px 8px;border-radius:4px}
+#runBtn[aria-pressed=true]{background:var(--warn);color:#111}
+
+#toast{position:fixed;z-index:900;left:50%;top:calc(var(--top) + 110px);transform:translateX(-50%);max-width:min(92vw,440px);background:#1d201d;border-left:3px solid var(--warn);padding:10px 14px;border-radius:4px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .3s}
+#toast.on{opacity:1}#toast.bad{border-color:var(--blood2)}
+
+/* Arkusz */
+#sheet{position:fixed;z-index:700;left:0;right:0;bottom:0;max-height:78vh;overflow-y:auto;background:var(--panel);border-top:1px solid var(--line);border-radius:14px 14px 0 0;padding:14px 16px calc(var(--bot) + 20px);max-width:640px;margin:0 auto;box-shadow:0 -20px 50px rgba(0,0,0,.7)}
+.grab{width:40px;height:4px;background:var(--line);border-radius:2px;margin:0 auto 10px}
+#sheet .x{position:absolute;right:10px;top:8px;background:transparent;border:0;font-size:20px}
+#sheet h2{font-size:28px;padding-right:40px}
+#sheet h3{font-size:19px;margin-top:18px;color:var(--warn)}
+.row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.row .n{flex:1}.row .n small{display:block;color:var(--mute);font-size:13px}
+.row .q{font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap}
+.row button{min-height:40px;padding:0 12px;font-size:14px}
+.muted{color:var(--mute)}.small{font-size:13px;color:var(--mute)}
+.pill{display:inline-block;border:1px solid var(--line);border-radius:20px;padding:1px 9px;font-size:13px;margin:2px 4px 2px 0;color:var(--mute)}
+.pill.have{color:var(--ok);border-color:#3c4a33}.pill.miss{color:var(--blood2);border-color:#4a2522}
+.prog{height:8px;background:#2a2d2a;border-radius:4px;overflow:hidden;margin:10px 0}.prog i{display:block;height:100%;width:0;background:var(--warn)}
+.log p{margin:0;padding:7px 0;border-bottom:1px solid var(--line);font-family:"Special Elite",monospace;font-size:14px}
+.log time{color:var(--mute);margin-right:8px}
+.log .bad{color:var(--blood2)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+
+/* Walka */
+#fight{position:fixed;inset:0;z-index:800;display:grid;place-items:center;background:radial-gradient(circle,rgba(60,8,6,.8),rgba(0,0,0,.96));padding:20px}
+.fbox{width:min(100%,460px);text-align:center}
+.ftype{color:var(--blood2);letter-spacing:.02em;margin:0}
+#fTitle{font-size:34px}
+.zhp{display:flex;justify-content:center;gap:6px;margin:6px 0 18px}.zhp i{width:26px;height:10px;background:var(--blood);border-radius:2px}.zhp i.off{background:#2a2d2a}
+.track{position:relative;height:56px;background:#1a1c1a;border:1px solid var(--line);border-radius:6px;overflow:hidden;touch-action:manipulation}
+.zone{position:absolute;top:0;bottom:0;background:rgba(179,38,30,.55);border-left:2px solid var(--blood2);border-right:2px solid var(--blood2)}
+.zone::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:#ffb3a8;transform:translateX(-50%)}
+.needle{position:absolute;top:-2px;bottom:-2px;width:4px;background:#f1efe6;box-shadow:0 0 10px #fff;transform:translateX(-50%)}
+.bite{height:6px;background:#2a2d2a;border-radius:3px;margin-top:10px;overflow:hidden}.bite i{display:block;height:100%;background:var(--blood2);width:0}
+.fhint{color:var(--mute);font-size:14px}
+.fbtns{display:grid;grid-template-columns:2fr 1fr;gap:10px}.fbtns button{min-height:60px;font-size:19px}
+.fwep{color:var(--mute);font-size:14px}
+.shake{animation:shake .35s}@keyframes shake{20%{transform:translate(-8px,3px)}40%{transform:translate(7px,-4px)}60%{transform:translate(-5px,2px)}80%{transform:translate(4px,0)}}
+
+/* Ekrany */
+.screen{position:fixed;inset:0;z-index:950;overflow-y:auto;background:linear-gradient(180deg,rgba(11,12,11,.6),#0b0c0b 70%),repeating-linear-gradient(0deg,rgba(255,255,255,.02) 0 2px,transparent 2px 4px),#0b0c0b;display:grid;place-items:center;padding:calc(var(--top) + 24px) 20px calc(var(--bot) + 24px)}
+.sbox{width:min(100%,520px)}
+.screen h1{font-size:clamp(46px,13vw,72px);color:var(--blood2);text-shadow:0 0 30px rgba(179,38,30,.4)}
+.lead{font-size:18px}
+.warn{border:1px solid #4a3d1d;background:#16140c;border-radius:6px;padding:12px 14px;margin:18px 0;font-size:15px}
+.warn b{color:var(--warn)}.warn ul{margin:6px 0 0;padding-left:18px}
+.sbtns{display:grid;gap:10px}.sbtns button{min-height:54px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0}
+.stats div{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px}
+.stats b{display:block;font:400 26px "Special Elite"}.stats span{color:var(--mute);font-size:13px}
+
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
