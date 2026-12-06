@@ -24,7 +24,7 @@ GPS w przeglądarce działa tylko przez HTTPS, więc gra potrzebuje hostingu.
 Inne darmowe opcje: Netlify Drop (przeciągasz folder na app.netlify.com/drop) albo Cloudflare Pages.
 
 ## Dane i licencje
-- Mapa: dane © współtwórcy OpenStreetMap, kafelki wektorowe OpenFreeMap (bez klucza) z własnym stylem w `mapstyle.js`. Gdy nie działają, gra przełącza się na kafelki rastrowe CARTO.
+- Mapa: dane © współtwórcy OpenStreetMap, kafelki wektorowe OpenFreeMap (bez klucza) z własnym stylem w `mapstyle.js`. Gdy nie działają, gra przełącza się na przyciemnione kafelki rastrowe OpenStreetMap.
 - Miejsca: Overpass API (OpenStreetMap). Jeśli nie odpowiada, gra generuje wraki i ruiny.
 - MapLibre GL JS 4.7.1 (BSD-3) znajduje się w folderze `vendor/`.
 - Zapis gry przechowuje localStorage przeglądarki.

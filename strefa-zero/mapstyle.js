@@ -76,8 +76,8 @@ window.SZ_STYLE = (() => {
 /* Zapasowy styl rastrowy, gdy kafelki wektorowe nie odpowiadają. */
 window.SZ_STYLE_RASTER = {
   version:8,
-  sources:{r:{type:'raster', tiles:['https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png', 'https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png'],
-    tileSize:256, maxzoom:19, attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/">CARTO</a>'}},
+  sources:{r:{type:'raster', tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+    tileSize:256, maxzoom:19, attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}},
   layers:[{id:'bg', type:'background', paint:{'background-color':'#1b1c18'}},
-    {id:'r', type:'raster', source:'r', paint:{'raster-saturation':-.75, 'raster-brightness-max':.62, 'raster-contrast':.15, 'raster-hue-rotate':10}}],
+    {id:'r', type:'raster', source:'r', paint:{'raster-saturation':-.8, 'raster-brightness-max':.5, 'raster-brightness-min':.05, 'raster-contrast':.2, 'raster-hue-rotate':15}}],
 };
