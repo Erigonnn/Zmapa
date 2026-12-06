@@ -133,6 +133,7 @@ function Mk(p, html, onClick, z){
 function circle(c, r){ const pts = []; for (let i = 0; i <= 48; i++){ const a = i / 48 * Math.PI * 2, q = off(c, Math.sin(a) * r, Math.cos(a) * r); pts.push([q.lon, q.lat]); } return {type:'Feature', geometry:{type:'Polygon', coordinates:[pts]}}; }
 function addOverlays(){
   if (map.getSource('base')) return;
+  if (window.SZ_RUINS) window.SZ_RUINS.init(map);
   map.addSource('base', {type:'geojson', data:{type:'FeatureCollection', features:[]}});
   map.addLayer({id:'base-fill', type:'fill', source:'base', paint:{'fill-color':'#7f9f6a', 'fill-opacity':.1}});
   map.addLayer({id:'base-line', type:'line', source:'base', paint:{'line-color':'#7f9f6a', 'line-width':1.5, 'line-dasharray':[2, 3]}});
@@ -151,7 +152,7 @@ function initMap(p){
   let tilesOk = false;
   map.on('style.load', addOverlays);
   map.on('sourcedata', e => { if (e.sourceId === 'omt' && e.isSourceLoaded) tilesOk = true; });
-  map.on('error', e => { if (!tilesOk && !usedRaster) useRaster(e && e.error && e.error.message); });
+  map.on('error', e => { const m = String(e && e.error && (e.error.url || e.error.message) || ''); console.warn('Błąd mapy:', e && e.sourceId, m); if (!tilesOk && !usedRaster && (e.sourceId === 'omt' || /openfreemap\.org\/planet|\/t\/\d/.test(m)) && !/fonts/.test(m)) useRaster(m); });
   setTimeout(() => { if (!tilesOk && !usedRaster) useRaster('timeout'); }, 10000);
   meMk = Mk(p, '<div class="me"></div>', null, 5);
   map.on('click', e => {
@@ -246,7 +247,7 @@ function spawnZeds(dt){
   }
 }
 function addZed(p, type){
-  const z = {id:++zid, lat:p.lat, lon:p.lon, type, hp:type === 'runner' ? 3 : 3 + (Math.random() < .2 ? 1 : 0), st:'wander', hd:rnd(0, 360), stun:0};
+  const z = {id:++zid, lat:p.lat, lon:p.lon, type, hp:type === 'runner' ? 3 : 3 + (Math.random() < .4 ? 1 : 0) + (S.kills > 20 && Math.random() < .2 ? 1 : 0), st:'wander', hd:rnd(0, 360), stun:0};
   z.mk = Mk(p, zedHtml(z), null, 4);
   zeds.push(z); return z;
 }
@@ -275,7 +276,7 @@ function moveZeds(dt){
 const SPOTS = [[51,17,true],[46,36],[59,40],[50,52],[26,52],[78,40],[41,72],[61,74],[21,68],[89,46]];
 function startFight(z){
   if (fight) return;
-  fight = {z, bite:0, biteEvery:z.type === 'runner' ? 2.7 : 3.6, spots:[], next:.35, raf:0, t:performance.now(), mx:z.hp};
+  fight = {z, bite:0, biteEvery:z.type === 'runner' ? 2.0 : 2.8, spots:[], next:.35, raf:0, t:performance.now(), mx:z.hp};
   target = null; closeSheet();
   $('#fight').hidden = false; $('#fType').textContent = z.type === 'runner' ? 'Biegacz' : 'Szwendacz';
   $('#fHint').textContent = 'Dotykaj celowników na zombie, zanim znikną';
@@ -283,7 +284,7 @@ function startFight(z){
   fightUi(); vib([80, 40, 120]); groan(true);
   fight.raf = requestAnimationFrame(fightLoop);
 }
-const wepStats = () => { const w = S.wep ? ITEMS[S.wep.id].wep : {dmg:1, zone:.11}; return {dmg:w.dmg, size:Math.round(48 + w.zone * 130), life:.95 + w.zone * 2}; };
+const wepStats = () => { const w = S.wep ? ITEMS[S.wep.id].wep : {dmg:1, zone:.11}; return {dmg:w.dmg, size:Math.round(40 + w.zone * 110), life:.7 + w.zone * 1.5}; };
 function fightUi(){
   const z = fight.z;
   $('#zHp').innerHTML = Array.from({length:fight.mx}, (_, i) => `<i class="${i < z.hp ? '' : 'off'}"></i>`).join('');
@@ -306,13 +307,14 @@ function spawnSpot(){
 }
 function placeSpot(s){ const a = $('#arena').getBoundingClientRect(), f = $('#zfig').getBoundingClientRect();
   s.el.style.left = (f.left - a.left + f.width * s.x / 100) + 'px'; s.el.style.top = (f.top - a.top + f.height * s.y / 100) + 'px'; }
+function miss(e){ if (!fight || e.target.closest('.spot')) return; fight.bite += .35; $('#fHint').textContent = 'Pudło!'; }
 function removeSpot(s){ s.el.remove(); fight.spots = fight.spots.filter(x => x !== s); }
 function fightLoop(now){
   if (!fight) return;
   const dt = Math.min(.05, (now - fight.t) / 1000); fight.t = now;
   fight.bite += dt;
   fight.next -= dt;
-  if (fight.next <= 0 && fight.spots.length < 2){ spawnSpot(); fight.next = rnd(.45, .75); }
+  if (fight.next <= 0 && fight.spots.length < 2){ spawnSpot(); fight.next = rnd(.55, .95); }
   for (const s of [...fight.spots]){ s.left -= dt; if (s.left <= 0) removeSpot(s); }
   const k = clamp(fight.bite / fight.biteEvery, 0, 1);
   $('#zfig').style.transform = `scale(${(.62 + k * .5).toFixed(3)})`;
@@ -326,7 +328,7 @@ function strike(s){
   if (!fight) return;
   const w = wepStats(), dmg = w.dmg + (s.head ? 1 : 0);
   removeSpot(s);
-  fight.z.hp -= dmg; fight.bite = Math.max(0, fight.bite - 1.1); fight.next = Math.min(fight.next, .3); vib(40);
+  fight.z.hp -= dmg; fight.bite = Math.max(0, fight.bite - .75); fight.biteEvery = Math.max(fight.biteEvery * .94, 1.5); fight.next = Math.min(fight.next, .3); vib(40);
   $('#fHint').textContent = s.head ? `Cios w głowę! −${dmg}` : `Trafiony! −${dmg}`;
   const f = $('#zfig'); f.classList.remove('flinch'); void f.offsetWidth; f.classList.add('flinch');
   const sp = $('.splat'); sp.classList.remove('on'); void sp.offsetWidth; sp.classList.add('on');
@@ -337,9 +339,9 @@ function strike(s){
 function hit(){ if (fight && fight.spots.length) strike(fight.spots[0]); }
 function bitten(){
   const arm = S.arm ? ITEMS[S.arm.id].arm.v : 0;
-  const dmg = Math.round(rnd(8, 14) * (1 - arm));
+  const dmg = Math.round(rnd(10, 17) * (1 - arm));
   S.hp -= dmg; hurtFx();
-  if (Math.random() < .2 * (1 - arm)){ S.inf = Math.max(S.inf, 8); $('#fHint').textContent = `Ugryzienie! −${dmg}. Rana piecze: to infekcja.`; log('Ugryzienie. Rana zaczyna się jątrzyć.', true); }
+  if (Math.random() < .25 * (1 - arm)){ S.inf = Math.max(S.inf, 8); $('#fHint').textContent = `Ugryzienie! −${dmg}. Rana piecze: to infekcja.`; log('Ugryzienie. Rana zaczyna się jątrzyć.', true); }
   else $('#fHint').textContent = `Zombie cię dopadł! −${dmg} zdrowia`;
   if (S.arm && --S.arm.dur <= 0){ toast(ITEMS[S.arm.id].n + ' rozpada się.', true); S.arm = null; }
   $('.fbox').classList.remove('shake'); void $('.fbox').offsetWidth; $('.fbox').classList.add('shake');
@@ -347,7 +349,7 @@ function bitten(){
 }
 function flee(){
   if (!fight) return;
-  if (Math.random() < (fight.z.type === 'runner' ? .35 : .6)){
+  if (Math.random() < (fight.z.type === 'runner' ? .3 : .5)){
     const z = fight.z, a = bearing(pos, z) * Math.PI / 180, np = off(pos, Math.sin(a) * 30, Math.cos(a) * 30);
     z.lat = np.lat; z.lon = np.lon; z.stun = 6; z.mk.set(z.lat, z.lon);
     log('Wyrywasz się i uciekasz. Masz kilka sekund przewagi.'); noise = 100; endFight(null);
@@ -642,12 +644,13 @@ async function begin(mode){
   initMap(p); fetchPois(p); produce(); ui(); save();
   if (mode === 'test') toast('Tryb testowy: dotknij mapy albo trzymaj strzałki na ekranie. „×5” przyspiesza chodzenie.');
   setInterval(tick, 200);
-  if (location.hash === '#debug') window.SZ = {zed:(d = 20) => addZed(off(pos, 0, d), 'walker'), S:() => S};
+  if (location.hash === '#debug') window.SZ = {zed:(d = 20) => addZed(off(pos, 0, d), 'walker'), S:() => S, map:() => map};
 }
 $('#gpsBtn').onclick = () => begin('gps');
 $('#testBtn').onclick = () => begin('test');
 $('#againBtn').onclick = () => { localStorage.removeItem(SAVE); location.reload(); };
 $('#fleeBtn').onclick = flee;
+$('#arena').addEventListener('pointerdown', miss);
 $('#sheetX').onclick = closeSheet;
 $('#centerBtn').onclick = () => { if (!map || !pos) return; follow = true; map.easeTo({center:[pos.lon, pos.lat], zoom:Math.max(map.getZoom(), 16), duration:500}); };
 $('#runBtn').onclick = e => { running = !running; e.currentTarget.setAttribute('aria-pressed', running); };

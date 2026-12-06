@@ -21,7 +21,7 @@ window.SZ_STYLE = (() => {
     sources:{omt:{type:'vector', url:'https://tiles.openfreemap.org/planet',
       attribution:'© <a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}},
     sky:{'sky-color':'#2a1c16', 'horizon-color':'#5a3322', 'fog-color':'#1e1915', 'fog-ground-blend':.6, 'horizon-fog-blend':.7, 'sky-horizon-blend':.6, 'atmosphere-blend':0},
-    light:{anchor:'map', color:'#ffd9b0', intensity:.35, position:[1.3, 210, 40]},
+    light:{anchor:'map', color:'#ffd9b0', intensity:.5, position:[1.3, 210, 40]},
     layers:[
       {id:'bg', type:'background', paint:{'background-color':'#1b1c18'}},
       {id:'landuse', type:'fill', source:'omt', 'source-layer':'landuse',
