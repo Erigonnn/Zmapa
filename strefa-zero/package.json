@@ -1,0 +1,10 @@
+{
+  "name": "strefa-zero",
+  "private": true,
+  "type": "module",
+  "description": "Gra GPS o przetrwaniu apokalipsy zombie",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "serve": "python3 -m http.server 8765"
+  }
+}

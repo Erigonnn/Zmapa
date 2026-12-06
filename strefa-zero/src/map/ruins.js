@@ -1,4 +1,3 @@
-'use strict';
 /* Zniszczone miasto: dekoracje dokładane do mapy MapLibre.
    - zawalone i spalone budynki (wyrażenia w stylu, losowane po id budynku),
    - popękany asfalt,
@@ -6,7 +5,7 @@
    - pożary z łuną i dymem na prawdziwych budynkach,
    - leje po wybuchach i plamy sadzy.
    Wszystko jest deterministyczne: te same miejsca wyglądają tak samo przy każdej wizycie. */
-window.SZ_RUINS = (() => {
+export const Ruins = (() => {
   let map = null, timer = null, flick = null, ok = false;
   const cars = new Map(), fires = new Map(), scars = new Map(), smoulder = new Map();
   const MAX_CARS = 450, MAX_FIRES = 80, MAX_SCARS = 220;

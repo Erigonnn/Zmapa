@@ -1,7 +1,6 @@
-'use strict';
 /* Styl mapy „Strefa Zero”: wektorowe dane OpenStreetMap (OpenFreeMap, schemat OpenMapTiles),
    przerobione na zrujnowane miasto — popiół, rdza, zgniła zieleń, mętna woda, budynki 3D. */
-window.SZ_STYLE = (() => {
+export const STYLE = (() => {
   const F = ['Noto Sans Regular'], FB = ['Noto Sans Bold'];
   const roadW = (a, b) => ['interpolate', ['exponential', 1.6], ['zoom'], 12, a, 18, b];
   const road = (id, classes, color, w, casing) => [
@@ -74,7 +73,7 @@ window.SZ_STYLE = (() => {
 })();
 
 /* Zapasowy styl rastrowy, gdy kafelki wektorowe nie odpowiadają. */
-window.SZ_STYLE_RASTER = {
+export const STYLE_RASTER = {
   version:8,
   sources:{r:{type:'raster', tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
     tileSize:256, maxzoom:19, attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}},
