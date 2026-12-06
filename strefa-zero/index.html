@@ -9,8 +9,8 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=IBM+Plex+Sans+Condensed:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="vendor/maplibre-gl.css?v=3">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="vendor/maplibre-gl.css?v=4">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <div id="map"></div>
@@ -47,13 +47,28 @@
 <!-- Walka -->
 <section id="fight" hidden>
   <div class="fbox">
-    <p class="ftype" id="fType">Szwendacz</p>
-    <h2 id="fTitle">Jest tuż przy tobie</h2>
-    <div class="zhp" id="zHp"></div>
-    <div class="track" id="track"><div class="zone" id="zone"></div><div class="needle" id="needle"></div></div>
-    <div class="bite"><i id="biteI"></i></div>
-    <p class="fhint" id="fHint">Uderz, gdy wskazówka jest w czerwonym polu</p>
-    <div class="fbtns"><button id="hitBtn" class="big">Uderz</button><button id="fleeBtn">Uciekaj</button></div>
+    <div class="fhead">
+      <div><p class="ftype" id="fType">Szwendacz</p><div class="zhp" id="zHp"></div></div>
+      <div class="myhp"><span>Twoje zdrowie</span><b id="fMyHp">100</b></div>
+    </div>
+    <div class="arena" id="arena">
+      <svg class="zfig" id="zfig" viewBox="0 0 200 320" aria-hidden="true">
+        <defs><radialGradient id="zg" cx="50%" cy="35%" r="70%"><stop offset="0" stop-color="#4a5243"/><stop offset="1" stop-color="#1a1d17"/></radialGradient></defs>
+        <ellipse cx="100" cy="312" rx="70" ry="8" fill="#000" opacity=".5"/>
+        <path d="M80 300l8-92h10l4 92zM104 300l2-92h12l2 92z" fill="#22261e"/>
+        <path d="M62 92q38-22 76 0l10 74q-6 34-12 46H66q-8-14-14-46z" fill="url(#zg)"/>
+        <path d="M66 100q-34 6-52 0l-4 14q30 10 58 4zM134 100q34 4 54-6l6 12q-28 16-58 12z" fill="#2c3127"/>
+        <path d="M8 104l-6 8 6 2 2 8 6-6 4 6 2-10zM192 98l8 6-6 4 0 8-6-4-4 6-2-10z" fill="#3b4234"/>
+        <path d="M80 140l12 8-6 16zM118 120l-4 22 12-4z" fill="#5e1410" opacity=".8"/>
+        <circle cx="100" cy="54" r="34" fill="#3b4234"/>
+        <path d="M70 46q30-34 60 0q-6-30-30-30t-30 30z" fill="#1e211b"/>
+        <circle cx="88" cy="52" r="6" fill="#ff3b2e"/><circle cx="114" cy="54" r="5" fill="#ff3b2e"/>
+        <path d="M84 72q16 10 32 0l-2 8q-14 6-28 0z" fill="#120a08"/>
+      </svg>
+    </div>
+    <div class="bite"><span>Zombie podchodzi: gdy pasek się zapełni, gryzie</span><div class="bt"><i id="biteI"></i></div></div>
+    <p class="fhint" id="fHint">Dotykaj świecących punktów na zombie</p>
+    <button id="fleeBtn" class="flee">Uciekaj</button>
     <p class="fwep" id="fWep"></p>
   </div>
 </section>
@@ -78,8 +93,8 @@
   <div class="sbox"><h1>Wstrzymano</h1><p class="lead" id="pauseWhy"></p><p class="small">Gra wznowi się sama, gdy zwolnisz do tempa marszu.</p></div>
 </section>
 
-<script src="vendor/maplibre-gl.js?v=3"></script>
-<script src="mapstyle.js?v=3"></script>
-<script src="game.js?v=3"></script>
+<script src="vendor/maplibre-gl.js?v=4"></script>
+<script src="mapstyle.js?v=4"></script>
+<script src="game.js?v=4"></script>
 </body>
 </html>

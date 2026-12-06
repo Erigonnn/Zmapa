@@ -269,72 +269,93 @@ function moveZeds(dt){
   }
 }
 
-/* ---------- Walka ---------- */
+/* ---------- Walka ----------
+   Na ciele zombie pojawiają się świecące punkty. Dotknij punktu, zanim zgaśnie, a zadasz cios.
+   Punkt na głowie zadaje +1 obrażeń. Każdy cios odpycha zombie. Gdy dojdzie do ciebie, gryzie. */
+const SPOTS = [[50,13,true],[44,34],[58,40],[50,52],[30,38],[72,36],[42,66],[60,70],[22,30],[80,30]];
 function startFight(z){
   if (fight) return;
-  fight = {z, pos:0, dir:1, speed:z.type === 'runner' ? 1.5 : 1.1, bite:0, biteEvery:z.type === 'runner' ? 2.1 : 2.8, zone:newZone(), raf:0, t:performance.now()};
+  fight = {z, bite:0, biteEvery:z.type === 'runner' ? 2.7 : 3.6, spots:[], next:.35, raf:0, t:performance.now(), mx:z.hp};
   target = null; closeSheet();
   $('#fight').hidden = false; $('#fType').textContent = z.type === 'runner' ? 'Biegacz' : 'Szwendacz';
-  $('#fTitle').textContent = pick(['Jest tuż przy tobie','Wyłonił się zza rogu','Czujesz jego oddech','Nie ma odwrotu']);
+  $('#fHint').textContent = 'Dotykaj świecących punktów na zombie';
+  $('#zfig').classList.toggle('runner', z.type === 'runner');
   fightUi(); vib([80, 40, 120]); groan(true);
   fight.raf = requestAnimationFrame(fightLoop);
 }
-function newZone(){ const w = S.wep ? ITEMS[S.wep.id].wep.zone : .11; return {w, c:rnd(w / 2 + .05, 1 - w / 2 - .05)}; }
+const wepStats = () => { const w = S.wep ? ITEMS[S.wep.id].wep : {dmg:1, zone:.11}; return {dmg:w.dmg, size:Math.round(48 + w.zone * 130), life:.95 + w.zone * 2}; };
 function fightUi(){
-  const z = fight.z, mx = z.type === 'runner' ? 3 : Math.max(3, z.hp);
-  fight.mx = Math.max(fight.mx || 0, mx);
+  const z = fight.z;
   $('#zHp').innerHTML = Array.from({length:fight.mx}, (_, i) => `<i class="${i < z.hp ? '' : 'off'}"></i>`).join('');
-  const zn = $('#zone'); zn.style.left = (fight.zone.c - fight.zone.w / 2) * 100 + '%'; zn.style.width = fight.zone.w * 100 + '%';
-  $('#fWep').textContent = S.wep ? `${ITEMS[S.wep.id].n} · wytrzymałość ${S.wep.dur}` : 'Walczysz gołymi rękami. Załóż broń z plecaka.';
+  $('#fMyHp').textContent = Math.max(0, Math.round(S.hp));
+  const w = wepStats();
+  $('#fWep').textContent = S.wep ? `${ITEMS[S.wep.id].n}: ${w.dmg} ${w.dmg === 1 ? 'obrażenie' : 'obrażenia'} na cios · wytrzymałość ${S.wep.dur}` : 'Gołe ręce: 1 obrażenie na cios. Załóż broń w plecaku, a punkty będą większe.';
 }
+function spawnSpot(){
+  const used = new Set(fight.spots.map(s => s.i));
+  const free = SPOTS.map((_, i) => i).filter(i => !used.has(i));
+  const i = Math.random() < .25 && !used.has(0) ? 0 : pick(free.filter(x => x) .length ? free.filter(x => x) : free);
+  const [x, y, head] = SPOTS[i], w = wepStats(), life = head ? w.life * .8 : w.life;
+  const el = document.createElement('button');
+  el.className = 'spot' + (head ? ' head' : ''); el.setAttribute('aria-label', head ? 'Cios w głowę' : 'Cios');
+  const sz = head ? Math.round(w.size * .85) : w.size;
+  el.style.cssText = `left:${x}%;top:${y}%;width:${sz}px;height:${sz}px;--life:${life}s`;
+  const s = {i, el, head, left:life};
+  el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); strike(s); });
+  $('#arena').appendChild(el); fight.spots.push(s);
+}
+function removeSpot(s){ s.el.remove(); fight.spots = fight.spots.filter(x => x !== s); }
 function fightLoop(now){
   if (!fight) return;
   const dt = Math.min(.05, (now - fight.t) / 1000); fight.t = now;
-  fight.pos += fight.dir * fight.speed * dt;
-  if (fight.pos > 1){ fight.pos = 1; fight.dir = -1; } if (fight.pos < 0){ fight.pos = 0; fight.dir = 1; }
   fight.bite += dt;
-  $('#needle').style.left = fight.pos * 100 + '%';
-  $('#biteI').style.width = clamp(fight.bite / fight.biteEvery, 0, 1) * 100 + '%';
+  fight.next -= dt;
+  if (fight.next <= 0 && fight.spots.length < 2){ spawnSpot(); fight.next = rnd(.45, .75); }
+  for (const s of [...fight.spots]){ s.left -= dt; if (s.left <= 0) removeSpot(s); }
+  const k = clamp(fight.bite / fight.biteEvery, 0, 1);
+  $('#zfig').style.transform = `scale(${(.78 + k * .34).toFixed(3)})`;
+  $('#biteI').style.width = k * 100 + '%';
   if (fight.bite >= fight.biteEvery){ fight.bite = 0; bitten(); if (!fight) return; }
   fight.raf = requestAnimationFrame(fightLoop);
 }
+function strike(s){
+  if (!fight) return;
+  const w = wepStats(), dmg = w.dmg + (s.head ? 1 : 0);
+  removeSpot(s);
+  fight.z.hp -= dmg; fight.bite = Math.max(0, fight.bite - 1.1); fight.next = Math.min(fight.next, .3); vib(40);
+  $('#fHint').textContent = s.head ? `Cios w głowę! −${dmg}` : `Trafiony! −${dmg}`;
+  const f = $('#zfig'); f.classList.remove('flinch'); void f.offsetWidth; f.classList.add('flinch');
+  if (S.wep && --S.wep.dur <= 0){ toast(ITEMS[S.wep.id].n + ' pęka.', true); log(ITEMS[S.wep.id].n + ' pęka w trakcie walki.', true); S.wep = null; }
+  if (fight.z.hp <= 0){ endFight(true); return; }
+  fightUi();
+}
+function hit(){ if (fight && fight.spots.length) strike(fight.spots[0]); }
 function bitten(){
   const arm = S.arm ? ITEMS[S.arm.id].arm.v : 0;
-  const dmg = Math.round(rnd(9, 17) * (1 - arm));
+  const dmg = Math.round(rnd(8, 14) * (1 - arm));
   S.hp -= dmg; hurtFx();
-  if (Math.random() < .28 * (1 - arm)){ S.inf = Math.max(S.inf, 8); $('#fHint').textContent = 'Zęby przebiły skórę. Czujesz pieczenie.'; log('Ugryzienie. Rana zaczyna się jątrzyć.', true); }
-  else $('#fHint').textContent = `Atak! −${dmg} zdrowia`;
+  if (Math.random() < .2 * (1 - arm)){ S.inf = Math.max(S.inf, 8); $('#fHint').textContent = `Ugryzienie! −${dmg}. Rana piecze: to infekcja.`; log('Ugryzienie. Rana zaczyna się jątrzyć.', true); }
+  else $('#fHint').textContent = `Zombie cię dopadł! −${dmg} zdrowia`;
   if (S.arm && --S.arm.dur <= 0){ toast(ITEMS[S.arm.id].n + ' rozpada się.', true); S.arm = null; }
   $('.fbox').classList.remove('shake'); void $('.fbox').offsetWidth; $('.fbox').classList.add('shake');
-  if (S.hp <= 0) endFight(false, 'Rozszarpany na ulicy.');
-}
-function hit(){
-  if (!fight) return;
-  const d = Math.abs(fight.pos - fight.zone.c), half = fight.zone.w / 2;
-  if (d <= half){
-    const crit = d < half * .25, w = S.wep ? ITEMS[S.wep.id].wep : {dmg:1};
-    const dmg = w.dmg + (crit ? 1 : 0);
-    fight.z.hp -= dmg; fight.bite = Math.max(0, fight.bite - .6); vib(40);
-    $('#fHint').textContent = crit ? 'Trafienie w głowę!' : 'Trafiony.';
-    if (S.wep && --S.wep.dur <= 0){ toast(ITEMS[S.wep.id].n + ' pęka.', true); log(ITEMS[S.wep.id].n + ' pęka w trakcie walki.', true); S.wep = null; }
-    if (fight.z.hp <= 0){ endFight(true); return; }
-    fight.zone = newZone(); fight.speed *= 1.08;
-  } else { fight.bite += .9; $('#fHint').textContent = 'Pudło!'; }
-  fightUi();
+  if (S.hp <= 0) endFight(false, 'Rozszarpany na ulicy.'); else fightUi();
 }
 function flee(){
   if (!fight) return;
-  if (Math.random() < (fight.z.type === 'runner' ? .3 : .55)){
+  if (Math.random() < (fight.z.type === 'runner' ? .35 : .6)){
     const z = fight.z, a = bearing(pos, z) * Math.PI / 180, np = off(pos, Math.sin(a) * 30, Math.cos(a) * 30);
     z.lat = np.lat; z.lon = np.lon; z.stun = 6; z.mk.set(z.lat, z.lon);
     log('Wyrywasz się i uciekasz. Masz kilka sekund przewagi.'); noise = 100; endFight(null);
-  } else { $('#fHint').textContent = 'Złapał cię za rękaw!'; bitten(); fight && fightUi(); }
+  } else { $('#fHint').textContent = 'Złapał cię za rękaw!'; bitten(); }
 }
 function endFight(won, why){
-  cancelAnimationFrame(fight.raf); const z = fight.z; fight = null; $('#fight').hidden = true;
+  cancelAnimationFrame(fight.raf); const z = fight.z;
+  for (const s of fight.spots) s.el.remove();
+  fight = null; $('#fight').hidden = true;
   if (won){
     z.mk.remove(); zeds = zeds.filter(x => x !== z); S.kills++;
     log(z.type === 'runner' ? 'Biegacz leży. Serce wali jak młot.' : 'Szwendacz pada na asfalt.');
+    toast(z.type === 'runner' ? 'Biegacz pokonany.' : 'Szwendacz pokonany.');
     if (Math.random() < .35){ const it = roll(LOOT.wreck, 1); giveLoot(it, 'Przy ciele'); }
     noise = Math.max(noise, 60);
   }
@@ -621,8 +642,7 @@ async function begin(mode){
 $('#gpsBtn').onclick = () => begin('gps');
 $('#testBtn').onclick = () => begin('test');
 $('#againBtn').onclick = () => { localStorage.removeItem(SAVE); location.reload(); };
-$('#hitBtn').onclick = hit; $('#fleeBtn').onclick = flee;
-$('#track').addEventListener('pointerdown', e => { e.preventDefault(); hit(); });
+$('#fleeBtn').onclick = flee;
 $('#sheetX').onclick = closeSheet;
 $('#centerBtn').onclick = () => { if (!map || !pos) return; follow = true; map.easeTo({center:[pos.lon, pos.lat], zoom:Math.max(map.getZoom(), 16), duration:500}); };
 $('#runBtn').onclick = e => { running = !running; e.currentTarget.setAttribute('aria-pressed', running); };
